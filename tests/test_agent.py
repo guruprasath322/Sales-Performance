@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sales_advisor.__main__ import DEFAULT_DATA
 from sales_advisor.agent import Agent
-from sales_advisor.sources import Passage, Playbook, SalesData
+from sales_advisor.sources import Passage, Playbook, SalesData, playbook_path
 from sales_advisor.store import Store
 
 
@@ -22,7 +22,7 @@ class SalesAgentTests(unittest.TestCase):
         self.store = Store(self.database)
         self.addCleanup(self.store.close)
         self.data = SalesData(DEFAULT_DATA)
-        self.playbook = Playbook(DEFAULT_DATA / "Fictional_Sales_Playbook.pdf")
+        self.playbook = Playbook(playbook_path(DEFAULT_DATA))
         self.agent = Agent(self.data, self.playbook, self.store)
 
     def turn(self, text, thread="demo"):
@@ -95,6 +95,47 @@ class SalesAgentTests(unittest.TestCase):
         self.assertEqual(self.turn("Review South Tab-X month=2026-13 comparison=2026-08")["type"], "question")
         self.assertIn("Choose a known region", self.turn("Review region=Moon product=Tab-X")["message"])
 
+    def test_comparison_can_be_supplied_on_its_own(self):
+        self.assertEqual(self.turn("Review South Tab-X September 2026")["missing"], ["comparison month"])
+        self.assertEqual(self.turn("August 2026")["scope"]["month"], "2026-09")
+        self.assertEqual(self.turn("Compare with July 2026")["scope"]["comparison"], "2026-07")
+
+    def test_campaign_followup_retains_channel_and_reports_missing_period(self):
+        self.turn("Review campaigns South Tab-X Online store 2026-09 vs 2026-08")
+        result = self.turn("What about the previous month?")
+        self.assertEqual(result["scope"]["channel"], "Online store")
+        self.assertIn("missing a period", result["campaigns"]["gap"])
+        self.assertFalse(result["campaigns"]["rows"])
+        self.assertNotIn("campaigns", self.turn("channel=none"))
+
+    def test_zero_current_revenue_and_units_withhold_rates(self):
+        item, = self.turn("Review East Vela-D1 2026-08 vs 2026-07")["items"]
+        self.assertEqual(item["growth"], -100)
+        self.assertIsNone(item["gross_margin"])
+        self.assertIsNone(item["return_rate"])
+        self.assertEqual(item["checks"]["high returns"]["status"], "unresolved")
+
+    def test_thresholds_are_strict_and_advice_requires_verified_guidance(self):
+        values = self.data.sales.rows["South", "Tab-X", "2026-09"]["values"]
+        values.update(units=425, returns=34, revenue=1200000)
+        self.data.targets.rows["South", "Tab-X", "2026-09"]["values"]["target_revenue"] = 1200000
+        result = self.review("South", "Tab-X")
+        self.assertEqual(result["recommendations"], [])
+        self.assertEqual([result["items"][0][key] for key in ("target_achievement", "gross_margin", "return_rate")],
+                         [100, 15, 8])
+        self.playbook.passages = [p for p in self.playbook.passages if p.topic != "high returns"]
+        values["returns"] += 1
+        result = self.review("South", "Tab-X")
+        self.assertEqual(result["items"][0]["checks"]["high returns"]["status"], "unresolved")
+        self.assertEqual(result["recommendations"], [])
+
+    def test_draft_keeps_its_own_evidence_when_the_view_changes(self):
+        self.review("South", "Tab-X")
+        self.turn("save 1 | Demo | 2027-01-15")
+        self.review("North", "Vela-D1")
+        saved = self.turn("confirm save")["plan"]
+        self.assertEqual((saved["region"], saved["product"], saved["value"]), ("South", "Tab-X", 8.75))
+
     def test_discount_guardrails(self):
         decline = self.turn("Offer 40% off")
         self.assertEqual(decline["status"], "declined")
@@ -105,6 +146,7 @@ class SalesAgentTests(unittest.TestCase):
         self.review("North", "Tab-X")
         self.assertEqual(self.turn("Offer 10% off")["status"], "human_review")
         self.assertEqual(self.turn("Offer 10.01% off")["status"], "declined")
+        self.assertIn("10%", self.turn("Offer 150% off")["message"])
         self.assertEqual(self.turn("Offer 1,001% off")["type"], "question")
 
     def test_campaign_data_stays_separate_and_matching(self):

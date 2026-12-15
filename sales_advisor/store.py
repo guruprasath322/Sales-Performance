@@ -25,6 +25,7 @@ class Store:
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE INDEX IF NOT EXISTS messages_by_thread ON messages(thread_id, id);
             CREATE TABLE IF NOT EXISTS plans (
                 id TEXT PRIMARY KEY,
                 fingerprint TEXT UNIQUE NOT NULL,
@@ -52,6 +53,18 @@ class Store:
         row = self.connection.execute("SELECT state FROM threads WHERE id = ?", (thread,)).fetchone()
         return json.loads(row[0]) if row else {"scope": {}, "analysis": None, "draft": None}
 
+    def revision(self, thread):
+        return self.connection.execute(
+            "SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = ?", (thread,)
+        ).fetchone()[0]
+
+    def recent_messages(self, thread, limit=40):
+        rows = self.connection.execute(
+            "SELECT role, content FROM messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?", (thread, limit)
+        ).fetchall()
+        return [(role, json.loads(content) if role == "assistant" else content)
+                for role, content in reversed(rows)]
+
     def record_turn(self, thread, state, message, response):
         self.connection.execute(
             "INSERT INTO threads VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state",
@@ -69,9 +82,12 @@ class Store:
                                                    "supporting_values", "source")
         }
         identity["owner"] = proposal["owner"].casefold()
-        digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        # Older databases have unscoped hashes. Reuse those only in their original thread.
+        previous = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        digest = hashlib.sha256(f"{thread}:{previous}".encode()).hexdigest()
         existing = self.connection.execute(
-            "SELECT id, content, created_at FROM plans WHERE fingerprint = ?", (digest,)
+            "SELECT id, content, created_at FROM plans WHERE thread_id = ? AND fingerprint IN (?, ?)",
+            (thread, digest, previous),
         ).fetchone()
         if existing:
             plan_id, content, created_at = existing

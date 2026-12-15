@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Sales Advisor</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap top">
+      <a class="brand" href="#overview"><img src="/static/mark.svg" alt="" width="34" height="34">Sales Advisor</a>
+      <nav aria-label="Main">
+        <a href="#overview" data-page="overview"><i data-icon="grid"></i>Overview</a>
+        <a href="#campaigns" data-page="campaigns"><i data-icon="megaphone"></i>Campaigns</a>
+        <a href="#plans" data-page="plans"><i data-icon="clipboard"></i>Action plans<span id="plan-count"></span></a>
+      </nav>
+      <div class="tools">
+        <button class="bare" data-action="playbook" aria-label="Sales playbook"><i data-icon="book"></i><span>Playbook</span></button>
+        <span class="divider"></span>
+        <button class="avatar" data-action="workspace" aria-label="Review workspace" title="Review workspace">SR</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="main" aria-busy="true">
+    <p class="empty" role="status">Loading sales figures…</p>
+  </main>
+  <dialog id="panel" aria-labelledby="panel-title"></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <noscript>Enable JavaScript to use the sales dashboard.</noscript>
+</body>
+</html>

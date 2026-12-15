@@ -4,9 +4,40 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from pypdf import PdfReader
+
+
+def input_path(folder, *names):
+    for name in names:
+        path = folder / name
+        if path.is_file():
+            return path
+    raise FileNotFoundError(f"No matching input in {folder}. Expected one of {', '.join(names)}.")
+
+
+def playbook_path(folder):
+    return input_path(folder, "Sales Playbook.pdf", "sales_playbook.pdf", "Fictional_Sales_Playbook.pdf",
+                      "Sales Playbook.docx", "sales_playbook.docx")
+
+
+def playbook_sections(path):
+    if path.suffix.casefold() == ".pdf":
+        for page_number, page in enumerate(PdfReader(path).pages, 1):
+            yield f"{path.name}, page {page_number}", (page.extract_text() or "").splitlines()
+        return
+    # A Word document has no fixed pagination. Use its headings for references.
+    try:
+        with ZipFile(path) as archive:
+            document = ElementTree.fromstring(archive.read("word/document.xml"))
+    except (KeyError, ElementTree.ParseError) as error:
+        raise ValueError(f"Cannot read the Word document in {path.name}.") from error
+    paragraphs = ["".join(piece.text or "" for piece in p.findall(".//{*}t"))
+                  for p in document.findall(".//{*}p")]
+    yield path.name, paragraphs
 
 
 def checked_month(value):
@@ -113,10 +144,11 @@ def validate_sales(row):
 
 class SalesData:
     def __init__(self, folder):
-        self.sales = csv_records(folder / "synthetic_sales.csv", ("units", "revenue", "returns"), validate_sales)
-        self.targets = csv_records(folder / "synthetic_targets.csv", ("target_revenue",))
+        self.sales = csv_records(input_path(folder, "synthetic_sales.csv", "sales.csv"),
+                                 ("units", "revenue", "returns"), validate_sales)
+        self.targets = csv_records(input_path(folder, "synthetic_targets.csv", "targets.csv"), ("target_revenue",))
         self.costs = Records()
-        for row, source in workbook_rows(folder / "synthetic_margins.xlsx", ("product", "unit_cost")):
+        for row, source in workbook_rows(input_path(folder, "synthetic_margins.xlsx", "margins.xlsx"), ("product", "unit_cost")):
             if not row["product"]:
                 raise ValueError(f"{source}: product is required.")
             try:
@@ -126,7 +158,7 @@ class SalesData:
             self.costs.add(str(row["product"]).strip(), values, source)
         self.campaigns = Records()
         fields = ("campaign_id", "region", "product", "month", "channel", "campaign_units", "campaign_revenue")
-        for row, source in workbook_rows(folder / "synthetic_campaigns.xlsx", fields):
+        for row, source in workbook_rows(input_path(folder, "synthetic_campaigns.xlsx", "campaigns.xlsx"), fields):
             if not row["channel"] or not row["campaign_id"]:
                 raise ValueError(f"{source}: campaign ID and channel are required.")
             values = numbers(row, fields[-2:])
@@ -225,6 +257,7 @@ class Passage:
 class Playbook:
     headings = {
         "3. definitions": "definitions",
+        "5. evidence checks": "evidence",
         "evidence checks": "evidence",
         "low revenue": "low revenue",
         "low margin": "low margin",
@@ -244,9 +277,10 @@ class Playbook:
     def __init__(self, path):
         self.passages = []
         self.demo = False
-        for page_number, page in enumerate(PdfReader(path).pages, 1):
-            lines = [line.strip() for line in (page.extract_text() or "").splitlines() if line.strip()]
-            self.demo |= any("NOT AN APPROVED POLICY" in line for line in lines)
+        for location, raw_lines in playbook_sections(path):
+            lines = [line.strip() for line in raw_lines if line.strip()]
+            self.demo |= any("NOT AN APPROVED POLICY" in line or "fictional training draft" in line.casefold()
+                             for line in lines)
             headings = []
             for index, line in enumerate(lines):
                 title, _, tags = line.partition(" [")
@@ -258,9 +292,9 @@ class Playbook:
                 if not topic:
                     continue
                 end = headings[offset + 1][0] if offset + 1 < len(headings) else len(lines)
-                body = " ".join(lines[start + 1:end])
+                body = " ".join(" ".join(lines[start + 1:end]).split())
                 fields = dict(re.findall(r"(product|channel)=([^;\]]+)", tags))
-                source = f"{path.name}, page {page_number}, {title}"
+                source = f"{location}, {title}"
                 self.passages.append(Passage(topic, body, source, fields.get("product"), fields.get("channel")))
                 if topic == "process":
                     campaign = re.search(r"3\. (For a campaign comparison,.*?)(?=Illustrative demo rule|4\. |$)", body)

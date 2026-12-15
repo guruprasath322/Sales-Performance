@@ -69,21 +69,26 @@ def summarize(values):
     }
 
 
+def summarize_group(items):
+    if not items:
+        return None
+    values = [item["values"] for item in items]
+    totals = {
+        name: None if any(row[name] is None for row in values) else sum(row[name] for row in values)
+        for name in values[0]
+    }
+    result = summarize(totals)
+    result["gaps"].extend(f"{name.replace('_', ' ').capitalize()} is incomplete across the selection."
+                          for name, value in totals.items() if value is None)
+    return result
+
+
 def summarize_regions(items):
     groups = defaultdict(list)
     for item in items:
-        groups[item["region"]].append(item["values"])
-    regional = []
-    for region, values in sorted(groups.items()):
-        totals = {
-            name: None if any(row[name] is None for row in values) else sum(row[name] for row in values)
-            for name in values[0]
-        }
-        result = summarize(totals)
-        result["gaps"].extend(f"{name.replace('_', ' ').capitalize()} is incomplete across products."
-                              for name, value in totals.items() if value is None)
-        regional.append({"region": region, "product_count": len(values), **result})
-    return regional
+        groups[item["region"]].append(item)
+    return [{"region": region, "product_count": len(group), **summarize_group(group)}
+            for region, group in sorted(groups.items())]
 
 
 ROUTES = (

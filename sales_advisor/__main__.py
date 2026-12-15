@@ -9,7 +9,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from pypdf.errors import PyPdfError
 
 from .agent import Agent, HELP
-from .sources import Playbook, SalesData
+from .sources import Playbook, SalesData, playbook_path
 from .store import Store
 
 
@@ -110,7 +110,7 @@ def main(argv=None):
     store = None
     try:
         data = SalesData(args.data_dir)
-        playbook = Playbook(args.data_dir / "Fictional_Sales_Playbook.pdf")
+        playbook = Playbook(playbook_path(args.data_dir))
         args.database.parent.mkdir(parents=True, exist_ok=True)
         store = Store(args.database)
         agent = Agent(data, playbook, store)

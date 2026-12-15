@@ -1,4 +1,5 @@
 import calendar
+import math
 import re
 from datetime import date
 
@@ -31,22 +32,29 @@ def contains(text, term):
     return re.search(rf"(?<![\w-]){re.escape(term)}(?![\w-])", text, re.I) is not None
 
 
+class StaleReview(Exception):
+    """A different client has changed the recommendations or draft."""
+
+
 class Agent:
     def __init__(self, data, playbook, store):
         self.data, self.playbook, self.store = data, playbook, store
 
-    def turn(self, thread, message):
+    def turn(self, thread, message, *, expected_revision=None, dashboard_control=False):
         message = message.strip()
         if not message or len(message) > 2000:
             return {"type": "question", "message": "Enter a request of 1 to 2,000 characters."}
         with self.store.transaction():
+            if expected_revision is not None and expected_revision != self.store.revision(thread):
+                raise StaleReview
             state = self.store.state(thread)
             try:
                 result = self.respond(thread, state, message)
             except ValueError as error:
                 result = {"type": "question", "message": str(error)}
             result["demo_policy"] = self.playbook.demo
-            self.store.record_turn(thread, state, message, result)
+            recorded = {**result, "dashboard_control": True} if dashboard_control else result
+            self.store.record_turn(thread, state, message, recorded)
             return result
 
     def respond(self, thread, state, message):
@@ -70,16 +78,13 @@ class Agent:
         if lower == "save" or lower.startswith("save "):
             return self.prepare_plan(state, message)
 
-        state["draft"] = None
         fresh_review = re.match(r"^(review|analyse|analyze)\b", lower) and not FOLLOWUP.search(message)
-        if fresh_review:
-            state.update(scope={}, analysis=None, pending=None)
-        scope, changed = self.resolve_scope(message, state["scope"])
-        pending = state.get("pending") or {}
+        scope, changed = self.resolve_scope(message, {} if fresh_review else state["scope"])
+        pending = {} if fresh_review else state.get("pending") or {}
         mode = pending.get("mode", "review")
         if re.match(r"^(review|analyse|analyze)\b", lower):
             mode = "review"
-        if re.search(r"\bcampaigns?\b", lower):
+        if re.search(r"\bcampaigns?\b", lower) or (mode == "review" and scope.get("channel")):
             mode = "campaign"
         requested_discount = DISCOUNT.search(message)
         if requested_discount:
@@ -100,7 +105,7 @@ class Agent:
                 amount = float(amounts[0])
             elif not requested_discount:
                 amount = pending.get("amount")
-            if amount is not None and not 0 <= amount <= 100:
+            if amount is not None and (not math.isfinite(amount) or amount < 0):
                 state["pending"] = None
                 return {"type": "discount", "status": "declined",
                         "message": "Enter a discount from 0% to 100%."}
@@ -110,8 +115,10 @@ class Agent:
         ) or mode == "discount"):
             return {"type": "help", "message": HELP}
 
+        if scope != state["scope"] or fresh_review:
+            # A draft carries its own scope and is rechecked on confirmation.
+            state["analysis"] = None
         state["scope"] = scope
-        state["analysis"] = None
         state["pending"] = {"mode": mode, "amount": amount, "note": note}
         if mode == "discount":
             immediate = self.check_discount_amount(scope, amount)
@@ -131,16 +138,10 @@ class Agent:
             return {"type": "question", "message": "Choose a comparison month before the review month."}
         analysis = self.analyze(scope)
         state.update(analysis=analysis, pending=None)
-        if mode == "discount":
-            return self.discount_result(analysis, amount)
-        if mode == "campaign":
-            guidance = analysis["guidance"]["campaign"]
-            campaign = (self.data.lookup_campaigns(scope) if guidance["source"]
-                        else {"rows": [], "gap": "No matching campaign guidance was verified."})
-            analysis["campaigns"] = {**campaign, "guidance": guidance}
-            note = note or "Campaign figures are already part of sales. They do not establish what caused a change."
         if note:
             analysis["note"] = note
+        if mode == "discount":
+            return self.discount_result(analysis, amount)
         return analysis
 
     def resolve_scope(self, message, current):
@@ -164,7 +165,8 @@ class Agent:
             previous_comparison = scope.get("comparison", month)
             scope.update(month=month, comparison=previous_month(previous_comparison))
         elif periods:
-            if len(periods) == 1 and re.search(r"\b(comparison|compare to|versus|vs\.?)\b", free_text, re.I):
+            if len(periods) == 1 and (re.search(r"\b(comparison|compare to|compare with|versus|vs\.?)\b", free_text, re.I)
+                                      or ("month" in scope and "comparison" not in scope and not relative)):
                 explicit.setdefault("comparison", periods[0])
             else:
                 explicit.setdefault("month", periods[0])
@@ -220,10 +222,17 @@ class Agent:
             topic: self.playbook.retrieve(topic, scope["product"], scope.get("channel"))
             for topic in ("definitions", "evidence", "campaign", "exceptions")
         }
-        return {
+        analysis = {
             "type": "analysis", "message": message, "scope": scope, "items": items, "guidance": guidance,
             "regional_summary": summarize_regions(items), "recommendations": recommendations,
         }
+        if scope.get("channel"):
+            rule = guidance["campaign"]
+            campaign = (self.data.lookup_campaigns(scope) if rule["source"]
+                        else {"rows": [], "gap": "No matching campaign guidance was verified."})
+            analysis["campaigns"] = {**campaign, "guidance": rule}
+            analysis["note"] = "Campaign figures are already part of sales. They do not establish what caused a change."
+        return analysis
 
     def check_discount_amount(self, scope, amount):
         if amount is None:
@@ -232,6 +241,8 @@ class Agent:
         if rule.get("limit") is not None and amount > rule["limit"]:
             return {"type": "discount", "status": "declined", "amount": amount, "guidance": rule,
                     "message": f"Declined. The playbook limits discounts to {rule['limit']:g}%. See {rule['source']}."}
+        if amount > 100:
+            return {"type": "discount", "status": "declined", "message": "Enter a discount from 0% to 100%."}
         return None
 
     def discount_result(self, analysis, amount):
@@ -257,7 +268,6 @@ class Agent:
         )}
 
     def prepare_plan(self, state, message):
-        state["draft"] = None
         fields = [field.strip() for field in message[4:].split("|")]
         if len(fields) != 3 or not fields[0].isdigit() or not 0 < len(fields[1]) <= 120:
             raise ValueError("Use 'save 1 | owner | YYYY-MM-DD' with a recommendation number and the plan owner's name.")
