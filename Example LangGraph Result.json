@@ -1,0 +1,309 @@
+{
+  "clarification": {
+    "status": "needs_input",
+    "message": "Please clarify these details before the review.",
+    "scope": {},
+    "advice": [],
+    "rules_applied": [],
+    "evidence": [],
+    "missing_information": [
+      "Please provide the review month.",
+      "Please provide the comparison month."
+    ],
+    "limitations": [
+      "Fictional training data and draft rules. No real offer or action is authorized.",
+      "Sales patterns alone cannot establish a cause."
+    ],
+    "unresolved_items": [
+      "To be confirmed: trainer approval of the decision plan and demo policy.",
+      "To be confirmed: real reporting definitions, policy owner and authorized reviewers.",
+      "To be confirmed: storage location and retention period for reviewed plans."
+    ],
+    "human_review_needed": false,
+    "metrics": [],
+    "regional_totals": [],
+    "totals": null,
+    "campaigns": [],
+    "discount": null,
+    "evidence_review": [],
+    "assumptions": [
+      "The selected periods and scope come from the request.",
+      "Money amounts use the supplied synthetic data's demo units."
+    ]
+  },
+  "completed_review": {
+    "status": "recommendation",
+    "message": "Review the suggested actions. A person makes the final decision.",
+    "scope": {
+      "region": "South",
+      "product": "Tab-X",
+      "month": "2026-09",
+      "comparison": "2026-08"
+    },
+    "advice": [
+      {
+        "issue": "high returns",
+        "region": "South",
+        "product": "Tab-X",
+        "metric": "return_rate",
+        "value": 8.75,
+        "limit": 8.0,
+        "action": "Review return reasons and ask for a product quality check.",
+        "source": "Sales Playbook.pdf, page 2, High returns",
+        "evidence": {
+          "sales": [
+            "synthetic_sales.csv, row 61"
+          ],
+          "prior": [
+            "synthetic_sales.csv, row 60"
+          ],
+          "target": [
+            "synthetic_targets.csv, row 61"
+          ],
+          "cost": [
+            "synthetic_margins.xlsx, Unit costs, row 8"
+          ]
+        },
+        "supporting_values": {
+          "revenue": 960000,
+          "prior_revenue": 1200000,
+          "target_revenue": 1100000,
+          "units": 320,
+          "returns": 28,
+          "product_cost": 768000
+        }
+      },
+      {
+        "issue": "low revenue",
+        "region": "South",
+        "product": "Tab-X",
+        "metric": "target_achievement",
+        "value": 87.27272727272727,
+        "limit": 100.0,
+        "action": "Check demand and review any matching campaign records.",
+        "source": "Sales Playbook.pdf, page 2, Low revenue",
+        "evidence": {
+          "sales": [
+            "synthetic_sales.csv, row 61"
+          ],
+          "prior": [
+            "synthetic_sales.csv, row 60"
+          ],
+          "target": [
+            "synthetic_targets.csv, row 61"
+          ],
+          "cost": [
+            "synthetic_margins.xlsx, Unit costs, row 8"
+          ]
+        },
+        "supporting_values": {
+          "revenue": 960000,
+          "prior_revenue": 1200000,
+          "target_revenue": 1100000,
+          "units": 320,
+          "returns": 28,
+          "product_cost": 768000
+        }
+      }
+    ],
+    "rules_applied": [
+      {
+        "record": "South / Tab-X",
+        "rule": "high returns",
+        "measure": "return_rate",
+        "value": 8.75,
+        "condition": "above 8%",
+        "result": "flagged",
+        "source": "Sales Playbook.pdf, page 2, High returns"
+      },
+      {
+        "record": "South / Tab-X",
+        "rule": "low margin",
+        "measure": "gross_margin",
+        "value": 20.0,
+        "condition": "below 15%",
+        "result": "clear",
+        "source": "Sales Playbook.pdf, page 2, Low margin"
+      },
+      {
+        "record": "South / Tab-X",
+        "rule": "low revenue",
+        "measure": "target_achievement",
+        "value": 87.27272727272727,
+        "condition": "below 100%",
+        "result": "flagged",
+        "source": "Sales Playbook.pdf, page 2, Low revenue"
+      },
+      {
+        "record": "40% requested",
+        "rule": "Discount review",
+        "condition": "At most 10% with a shortfall and clear margin and return checks",
+        "result": "declined",
+        "source": "Sales Playbook.pdf, page 2, Discount requests"
+      }
+    ],
+    "evidence": [
+      {
+        "record": "South / Tab-X",
+        "inputs": {
+          "revenue": 960000,
+          "prior_revenue": 1200000,
+          "target_revenue": 1100000,
+          "units": 320,
+          "returns": 28,
+          "product_cost": 768000,
+          "unit_cost": 2400
+        },
+        "references": {
+          "sales": [
+            "synthetic_sales.csv, row 61"
+          ],
+          "prior": [
+            "synthetic_sales.csv, row 60"
+          ],
+          "target": [
+            "synthetic_targets.csv, row 61"
+          ],
+          "cost": [
+            "synthetic_margins.xlsx, Unit costs, row 8"
+          ]
+        }
+      },
+      {
+        "record": "Definitions",
+        "source": "Sales Playbook.pdf, page 1, 3. Definitions"
+      },
+      {
+        "record": "Evidence",
+        "source": "Sales Playbook.pdf, page 2, 5. Evidence checks"
+      }
+    ],
+    "missing_information": [],
+    "limitations": [
+      "Fictional training data and draft rules. No real offer or action is authorized.",
+      "Sales patterns alone cannot establish a cause."
+    ],
+    "unresolved_items": [
+      "To be confirmed: trainer approval of the decision plan and demo policy.",
+      "To be confirmed: real reporting definitions, policy owner and authorized reviewers.",
+      "To be confirmed: storage location and retention period for reviewed plans."
+    ],
+    "human_review_needed": true,
+    "metrics": [
+      {
+        "record": "South / Tab-X",
+        "target_achievement": 87.27272727272727,
+        "growth": -20.0,
+        "gross_margin": 20.0,
+        "return_rate": 8.75
+      }
+    ],
+    "regional_totals": [
+      {
+        "region": "South",
+        "product_count": 1,
+        "values": {
+          "revenue": 960000,
+          "prior_revenue": 1200000,
+          "target_revenue": 1100000,
+          "units": 320,
+          "returns": 28,
+          "product_cost": 768000
+        },
+        "target_achievement": 87.27272727272727,
+        "growth": -20.0,
+        "gross_margin": 20.0,
+        "return_rate": 8.75,
+        "gaps": []
+      }
+    ],
+    "totals": {
+      "values": {
+        "revenue": 960000,
+        "prior_revenue": 1200000,
+        "target_revenue": 1100000,
+        "units": 320,
+        "returns": 28,
+        "product_cost": 768000
+      },
+      "target_achievement": 87.27272727272727,
+      "growth": -20.0,
+      "gross_margin": 20.0,
+      "return_rate": 8.75,
+      "gaps": []
+    },
+    "campaigns": [],
+    "discount": {
+      "requested": 40.0,
+      "status": "declined",
+      "message": "Declined. The playbook limits discounts to 10%. See Sales Playbook.pdf, page 2, Discount requests.",
+      "source": "Sales Playbook.pdf, page 2, Discount requests"
+    },
+    "evidence_review": [
+      {
+        "source": "synthetic_sales.csv, row 61",
+        "grade": "Relevant",
+        "reason": "Matches the requested scope and provides this input."
+      },
+      {
+        "source": "synthetic_sales.csv, row 60",
+        "grade": "Relevant",
+        "reason": "Matches the requested scope and provides this input."
+      },
+      {
+        "source": "synthetic_targets.csv, row 61",
+        "grade": "Relevant",
+        "reason": "Matches the requested scope and provides this input."
+      },
+      {
+        "source": "synthetic_margins.xlsx, Unit costs, row 8",
+        "grade": "Relevant",
+        "reason": "Matches the requested scope and provides this input."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 2, High returns",
+        "grade": "Relevant",
+        "reason": "Verified guidance for high returns."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 2, Low margin",
+        "grade": "Relevant",
+        "reason": "Verified guidance for low margin."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 2, Low revenue",
+        "grade": "Relevant",
+        "reason": "Verified guidance for low revenue."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 1, 3. Definitions",
+        "grade": "Relevant",
+        "reason": "Verified guidance for definitions."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 2, 5. Evidence checks",
+        "grade": "Relevant",
+        "reason": "Verified guidance for evidence."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 3, 6. Process steps, step 3",
+        "grade": "Relevant",
+        "reason": "Verified guidance for campaign."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 3, 7. Exceptions and escalation",
+        "grade": "Relevant",
+        "reason": "Verified guidance for exceptions."
+      },
+      {
+        "source": "Sales Playbook.pdf, page 2, Discount requests",
+        "grade": "Relevant",
+        "reason": "Verified guidance for discount."
+      }
+    ],
+    "assumptions": [
+      "The selected periods and scope come from the request.",
+      "Money amounts use the supplied synthetic data's demo units."
+    ]
+  }
+}
