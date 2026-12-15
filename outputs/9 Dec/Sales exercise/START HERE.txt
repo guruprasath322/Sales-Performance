@@ -1,0 +1,94 @@
+Sales Performance Advisory Agent
+9 December training exercise
+
+Trainer approval is To be confirmed. The included playbook is a fictional training draft.
+Use the included synthetic data only for the exercise. The app provides advice. A reviewer
+decides what to do. Nothing here saves a plan, approves an offer or carries out an action.
+
+Getting started
+Extract the ZIP into a new folder. In Terminal, open that folder and run the commands below.
+Use Python 3.10 or newer. Keep the data and sales_advisor folders beside decision.py.
+The examples below use macOS or Linux. On Windows, create the environment with
+py -m venv .venv and replace .venv/bin/python with .venv\Scripts\python.exe.
+
+    python3 -m venv .venv
+    .venv/bin/python -m pip install -r requirements-ui.txt
+    .venv/bin/python -m streamlit run streamlit_app.py
+
+Open the local address printed in Terminal. Press Ctrl+C to stop the app.
+Select Load South / Tab-X example, then Get advice. Change a field to clear the
+previous result. Load previous month shifts the dates. Select Get advice again.
+Submitting the empty form lists the required fields without suggesting an action.
+
+The interface in streamlit_app.py gets choices from available_options() and sends
+the four required inputs and two optional inputs to request_advice(). It formats
+the values and source references returned by Python. It contains no policy cutoffs.
+clear_result() removes old advice after an edit. fill_example() loads the supplied
+example. move_back() asks Python for the preceding months. pct() formats rates.
+display_result() presents the six result sections. main() builds and runs the form.
+The local Streamlit settings are in .streamlit/config.toml. This exercise is independent
+of the existing FastAPI dashboard. Streamlit is required only for this exercise's UI.
+
+Run the eight decision checks and four interface checks with
+
+    .venv/bin/python check_decisions.py
+    .venv/bin/python check_interface.py
+
+You can also run the example without the interface.
+
+    .venv/bin/python decision.py
+
+Try the decision function in a Python session opened in this folder
+
+    from decision import request_advice
+    result = request_advice("South", "Tab-X", "2026-09", "2026-08")
+    print(result["message"])
+    for action in result["advice"]:
+        print(action["issue"], action["action"], action["source"])
+
+The four required inputs are region, product, review month and comparison month.
+For campaigns add channel="Online store". To check a proposed offer add discount=5.
+Use "all" for the region or product to review a group. Use YYYY-MM for months.
+To repeat the comparison one month earlier, use the previous result's filters.
+
+    from decision import previous_request
+    earlier = request_advice(**previous_request(result["scope"]))
+
+Expected results
+South / Tab-X in September versus August 2026 reached 87.27% of target. Growth was
+-20%, margin was 20% and returns were 8.75%. Review return reasons and product
+quality first, then demand. A requested 40% discount is declined under the 10% demo cap.
+
+Try West / Tovin-D3 in the same months. The blank cost prevents a margin check.
+The result explains the gap and contains no unsupported recommendation.
+For North / Vela-D1 all issue checks are clear. No improvement action fits.
+With dates missing, the result asks for them and returns no advice.
+
+How the Python files work
+decision.py is the new entry point. It uses these functions.
+
+  available_options() reads the available regions, products, months and channels.
+  previous_request() shifts both months while retaining the other filters.
+  request_advice() loads and validates the request, calls the existing sales agent
+    and returns a dictionary. Read advice, rules_applied, evidence, missing_information,
+    limitations, unresolved_items and human_review_needed. The dictionary also contains
+    monthly figures, group totals, campaign comparisons and any requested discount check.
+  _empty_result() creates a consistent result even when input is incomplete.
+  _check_inputs() checks the selections, dates and optional discount.
+  _explain_item() adds each product's values, rule outcomes and source references.
+  _explain_options() reports any campaign evidence or requested discount decision.
+
+Original modules copied into sales_advisor
+  sources.py reads and validates CSV, Excel and playbook files and looks up records.
+  metrics.py calculates the four rates from the figures and checks issue thresholds.
+  agent.py supplies Agent.analyze(), check_discount_amount() and discount_result().
+  The exercise calls these read-only methods without opening any conversation database.
+
+The data folder contains unchanged copies of the five training files. No network service,
+API key, language model or real customer data is needed to run the decision function.
+The Reference folder includes the guide and training documents. The supplied project
+plan is the available planning document. Its status as a Day 1 submission is unconfirmed.
+
+Trainer questions
+Please review the questions at the end of Decision plan.pdf. Approval of the demo policy,
+real reporting definitions, authorized reviewers, storage and retention are To be confirmed.

@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+bundled_python="${HOME}/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3"
+module=sales_advisor
+imports="openpyxl, pypdf"
+if [ "${1:-}" = "--web" ]; then
+    shift
+    module=sales_advisor.web
+    imports="$imports, fastapi, uvicorn, pydantic"
+fi
+for candidate in .venv/bin/python "$bundled_python" python3; do
+    if command -v "$candidate" >/dev/null 2>&1 &&
+        "$candidate" -c "import $imports" >/dev/null 2>&1; then
+        exec "$candidate" -m "$module" "$@"
+    fi
+done
+
+printf '%s\n' 'Install the project dependencies once, then run ./start-sales-advisor again.' \
+    'python3 -m venv .venv' '.venv/bin/python -m pip install -r requirements.txt' >&2
+exit 1
