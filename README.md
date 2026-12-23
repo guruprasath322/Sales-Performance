@@ -45,8 +45,6 @@ The demo data and playbook are fictional. Trainer approval of the decision plan 
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Tests write to temporary databases.
-
 ## Submission contents
 
 - `KnowledgeSource/` contains two training CSVs, two Excel workbooks and the fictional sales playbook.
